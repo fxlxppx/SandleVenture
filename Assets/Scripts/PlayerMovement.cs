@@ -3,23 +3,30 @@ using UnityEngine.InputSystem;
 using System.Collections;
 
 [RequireComponent(typeof(Rigidbody2D))]
-[RequireComponent(typeof(CapsuleCollider2D))] // Garante que você está usando a cápsula
+[RequireComponent(typeof(CapsuleCollider2D))]
 public class PlayerMovement : MonoBehaviour
 {
     [Header("Configurações de Movimento")]
     public float moveSpeed = 5f;
     public float jumpForce = 12f;
 
+    [Header("Configurações do Modo Sombra")]
+    public float shadowDuration = 3f;
+    public float shadowCooldown = 1.5f;
+    public float portalPullSpeed = 15f;
+    public float portalDetectRadius = 2f;
+    public LayerMask portalLayer;
+
     [Header("Configurações do Dash")]
     public float dashSpeed = 20f;
+    public float verticalDashMultiplier = 0.6f;
     public float dashDuration = 0.15f;
     public float dashCooldown = 0.5f;
 
     [Header("Configurações de Agachar")]
-    public float crouchSpeed = 2.5f; // Mais lento ao andar agachado
+    public float crouchSpeed = 2.5f;
     public Transform ceilingCheck;
     public float ceilingCheckRadius = 0.2f;
-    // Tamanho da caixa de colisão quando agachado (Ajuste no Inspector!)
     public Vector2 crouchColliderSize = new Vector2(0.5f, 0.5f);
     public Vector2 crouchColliderOffset = new Vector2(0f, -0.25f);
 
@@ -33,8 +40,9 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private Animator animator;
 
     private Rigidbody2D rb;
-    private CapsuleCollider2D col; // Referência da hitbox
+    private CapsuleCollider2D col;
 
+    private float defaultGravity;
     private Vector2 normalColliderSize;
     private Vector2 normalColliderOffset;
     private Vector2 moveInput;
@@ -43,15 +51,23 @@ public class PlayerMovement : MonoBehaviour
     private bool isChargingJump;
     private bool isDashing;
     private bool canDash = true;
-    private bool hasDashedInAir = false;
     private bool isCrouching = false;
+
+    private int airDashesUsed = 0;
+    private bool hasHorizontalDashedInAir = false;
+
+    private bool isShadowMode = false;
+    private bool isSuspended = false;
+    private bool canShadow = true;
+    private Transform currentPortal;
+    private Coroutine shadowCoroutine;
 
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
         col = GetComponent<CapsuleCollider2D>();
 
-        // Salva o tamanho original do colisor em pé para quando ele levantar
+        defaultGravity = rb.gravityScale;
         normalColliderSize = col.size;
         normalColliderOffset = col.offset;
     }
@@ -60,19 +76,39 @@ public class PlayerMovement : MonoBehaviour
     {
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
 
-        if (isGrounded && !isDashing) hasDashedInAir = false;
+        if (isGrounded && !isDashing)
+        {
+            airDashesUsed = 0;
+            hasHorizontalDashedInAir = false;
+        }
 
-        // Controle do Animator
+        if (isShadowMode && !isSuspended)
+        {
+            Collider2D portalCol = Physics2D.OverlapCircle(transform.position, portalDetectRadius, portalLayer);
+            if (portalCol != null)
+            {
+                isSuspended = true;
+                currentPortal = portalCol.transform;
+                if (isCrouching) SetCrouchState(false);
+            }
+        }
+
+        if (!isGrounded && !isSuspended && isChargingJump)
+        {
+            isChargingJump = false;
+        }
+
         if (animator != null)
         {
             animator.SetBool("IsGrounded", isGrounded);
             animator.SetBool("IsCrouching", isCrouching);
+            animator.SetBool("IsShadow", isShadowMode);
+            animator.SetBool("IsCharging", isChargingJump);
             animator.SetFloat("Speed", Mathf.Abs(moveInput.x));
             animator.SetFloat("YVelocity", rb.linearVelocity.y);
         }
 
-        // Não permite virar o sprite enquanto carrega o pulo ou dá dash
-        if (spriteRenderer != null && !isChargingJump && !isDashing)
+        if (spriteRenderer != null && !isChargingJump && !isDashing && !isSuspended)
         {
             if (moveInput.x > 0) spriteRenderer.flipX = false;
             else if (moveInput.x < 0) spriteRenderer.flipX = true;
@@ -81,6 +117,16 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (isSuspended && currentPortal != null)
+        {
+            rb.gravityScale = 0f;
+            rb.linearVelocity = Vector2.zero;
+            transform.position = Vector2.MoveTowards(transform.position, currentPortal.position, portalPullSpeed * Time.fixedDeltaTime);
+            return;
+        }
+
+        if (!isDashing) rb.gravityScale = defaultGravity;
+
         if (isDashing) return;
 
         if (isChargingJump && isGrounded)
@@ -89,7 +135,6 @@ public class PlayerMovement : MonoBehaviour
         }
         else
         {
-            // Se estiver agachado, usa a velocidade reduzida
             float currentSpeed = isCrouching ? crouchSpeed : moveSpeed;
             rb.linearVelocity = new Vector2(moveInput.x * currentSpeed, rb.linearVelocity.y);
         }
@@ -100,46 +145,77 @@ public class PlayerMovement : MonoBehaviour
         moveInput = value.Get<Vector2>();
     }
 
-    // --- LÓGICA DO AGACHAMENTO ---
-    void OnCrouch(InputValue value)
+    void OnShadow(InputValue value)
     {
-        // Só aceita o input se apertou, está no chão, e não está dando dash/pulando
-        if (value.isPressed && isGrounded && !isDashing && !isChargingJump)
+        if (value.isPressed)
         {
-            if (isCrouching)
+            if (isShadowMode)
             {
-                // Tenta levantar (Toggle Off)
-                TryUncrouch();
+                ExitShadowMode();
             }
-            else
+            else if (canShadow && !isDashing)
             {
-                // Agacha (Toggle On)
-                SetCrouchState(true);
+                if (isCrouching)
+                {
+                    if (!TryUncrouch()) return;
+                }
+
+                shadowCoroutine = StartCoroutine(ShadowRoutine());
             }
         }
+    }
+
+    private IEnumerator ShadowRoutine()
+    {
+        canShadow = false;
+        isShadowMode = true;
+
+        yield return new WaitForSeconds(shadowDuration);
+
+        ExitShadowMode();
+    }
+
+    private void ExitShadowMode()
+    {
+        if (shadowCoroutine != null) StopCoroutine(shadowCoroutine);
+
+        isShadowMode = false;
+        isSuspended = false;
+        currentPortal = null;
+
+        if (animator != null) animator.SetBool("IsShadow", false);
+        rb.gravityScale = defaultGravity;
+
+        StartCoroutine(ShadowCooldownRoutine());
+    }
+
+    private IEnumerator ShadowCooldownRoutine()
+    {
+        canShadow = false;
+        yield return new WaitForSeconds(shadowCooldown);
+        canShadow = true;
     }
 
     void OnJump(InputValue value)
     {
         if (value.isPressed)
         {
-            if (isGrounded && !isDashing)
+            if ((isGrounded || isSuspended) && !isDashing)
             {
-                // Se estiver agachado e tentar pular, precisamos checar o teto primeiro
-                if (isCrouching)
-                {
-                    // Se o teto bloquear, a função TryUncrouch retorna false e abortamos o pulo
-                    if (!TryUncrouch()) return;
-                }
-
+                if (isCrouching && !TryUncrouch()) return;
                 isChargingJump = true;
                 if (animator != null) animator.SetBool("IsCharging", true);
             }
         }
         else
         {
-            if (isChargingJump && isGrounded)
+            if (isChargingJump)
             {
+                if (isSuspended)
+                {
+                    ExitShadowMode();
+                }
+
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
                 isChargingJump = false;
                 if (animator != null) animator.SetBool("IsCharging", false);
@@ -149,74 +225,80 @@ public class PlayerMovement : MonoBehaviour
 
     void OnDash(InputValue value)
     {
-        if (value.isPressed && canDash && !isDashing)
+        if (value.isPressed)
         {
-            if (!isGrounded && hasDashedInAir) return;
+            Vector2 dashDir = moveInput.normalized;
+            if (dashDir == Vector2.zero) dashDir = new Vector2(spriteRenderer.flipX ? -1 : 1, 0);
 
-            // Se estiver agachado e tentar dar dash, checamos o teto primeiro
-            if (isCrouching)
+            bool isHorizontalDash = Mathf.Abs(dashDir.x) > 0.1f;
+
+            if (isSuspended)
             {
-                if (!TryUncrouch()) return; // Aborta o dash se o teto for baixo demais
+                ExitShadowMode();
+                StartCoroutine(DashRoutine(dashDir, isHorizontalDash));
+                return;
             }
 
-            StartCoroutine(DashRoutine());
+            if (canDash && !isDashing)
+            {
+                if (!isGrounded)
+                {
+                    if (airDashesUsed >= 2) return;
+                    if (isHorizontalDash && hasHorizontalDashedInAir) return;
+                }
+
+                if (isCrouching && !TryUncrouch()) return;
+                StartCoroutine(DashRoutine(dashDir, isHorizontalDash));
+            }
         }
     }
 
-    // Função que tenta levantar o personagem e checa colisões no teto
+    void OnCrouch(InputValue value)
+    {
+        if (value.isPressed && isGrounded && !isDashing && !isChargingJump && !isSuspended)
+        {
+            if (isCrouching) TryUncrouch();
+            else SetCrouchState(true);
+        }
+    }
+
     private bool TryUncrouch()
     {
-        // O radar varre a área acima da cabeça procurando a Layer "Ground"
         bool isCeilingAbove = Physics2D.OverlapCircle(ceilingCheck.position, ceilingCheckRadius, groundLayer);
+        if (isCeilingAbove) return false;
 
-        if (isCeilingAbove)
-        {
-            return false; // Falhou: Teto bloqueando
-        }
-        else
-        {
-            SetCrouchState(false); // Sucesso: Teto limpo, pode levantar
-            return true;
-        }
+        SetCrouchState(false);
+        return true;
     }
 
-    // Função que altera fisicamente o tamanho do CapsuleCollider2D
     private void SetCrouchState(bool state)
     {
         isCrouching = state;
-        if (state)
-        {
-            col.size = crouchColliderSize;
-            col.offset = crouchColliderOffset;
-        }
-        else
-        {
-            col.size = normalColliderSize;
-            col.offset = normalColliderOffset;
-        }
+        col.size = state ? crouchColliderSize : normalColliderSize;
+        col.offset = state ? crouchColliderOffset : normalColliderOffset;
     }
 
-    private IEnumerator DashRoutine()
+    private IEnumerator DashRoutine(Vector2 dashDirection, bool isHorizontal)
     {
         canDash = false;
         isDashing = true;
 
-        if (!isGrounded) hasDashedInAir = true;
-        if (animator != null) animator.SetBool("IsDashing", true);
-
-        Vector2 dashDirection = moveInput.normalized;
-        if (dashDirection == Vector2.zero)
+        if (!isGrounded)
         {
-            dashDirection = new Vector2(spriteRenderer.flipX ? -1 : 1, 0);
+            airDashesUsed++;
+            if (isHorizontal) hasHorizontalDashedInAir = true;
         }
 
-        float originalGravity = rb.gravityScale;
+        if (animator != null) animator.SetBool("IsDashing", true);
+
+        dashDirection.y *= verticalDashMultiplier;
+
         rb.gravityScale = 0f;
         rb.linearVelocity = dashDirection * dashSpeed;
 
         yield return new WaitForSeconds(dashDuration);
 
-        rb.gravityScale = originalGravity;
+        rb.gravityScale = defaultGravity;
         isDashing = false;
         if (animator != null) animator.SetBool("IsDashing", false);
 
@@ -233,9 +315,10 @@ public class PlayerMovement : MonoBehaviour
         }
         if (ceilingCheck != null)
         {
-            // Desenha o radar do teto em azul no modo de edição para você visualizar
             Gizmos.color = Color.blue;
             Gizmos.DrawWireSphere(ceilingCheck.position, ceilingCheckRadius);
         }
+        Gizmos.color = Color.magenta;
+        Gizmos.DrawWireSphere(transform.position, portalDetectRadius);
     }
 }
