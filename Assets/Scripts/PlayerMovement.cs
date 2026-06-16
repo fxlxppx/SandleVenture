@@ -3,12 +3,16 @@ using UnityEngine.InputSystem;
 using System.Collections;
 
 [RequireComponent(typeof(Rigidbody2D))]
-[RequireComponent(typeof(CapsuleCollider2D))]
+[RequireComponent(typeof(BoxCollider2D))]
 public class PlayerMovement : MonoBehaviour
 {
     [Header("Configurações de Movimento")]
-    public float moveSpeed = 5f;
-    public float jumpForce = 12f;
+    public float moveSpeed = 8f;
+
+    [Header("Configurações de Pulo")]
+    public float jumpForce = 10f;
+    public float upwardMultiplier = 1f;
+    public float fallMultiplier = 2.5f;
 
     [Header("Configurações do Modo Sombra")]
     public float shadowDuration = 3f;
@@ -30,6 +34,9 @@ public class PlayerMovement : MonoBehaviour
     public Vector2 crouchColliderSize = new Vector2(0.5f, 0.5f);
     public Vector2 crouchColliderOffset = new Vector2(0f, -0.25f);
 
+    [Header("Configurações de Morte")]
+    public float deathDelay = 0.4f;
+
     [Header("Verificações de Ambiente")]
     public Transform groundCheck;
     public float groundCheckRadius = 0.2f;
@@ -38,48 +45,57 @@ public class PlayerMovement : MonoBehaviour
     [Header("Referências")]
     [SerializeField] private SpriteRenderer spriteRenderer;
     [SerializeField] private Animator animator;
+    [SerializeField] private Animator shadowHudAnimator;
+    [SerializeField] private Animator dashHudAnimator;
 
     private Rigidbody2D rb;
-    private CapsuleCollider2D col;
+    private BoxCollider2D col;
 
     private float defaultGravity;
     private Vector2 normalColliderSize;
     private Vector2 normalColliderOffset;
     private Vector2 moveInput;
+    private Vector2 startPosition;
 
     private bool isGrounded;
     private bool isChargingJump;
     private bool isDashing;
     private bool canDash = true;
     private bool isCrouching = false;
+    private bool isDead = false;
 
-    private int airDashesUsed = 0;
-    private bool hasHorizontalDashedInAir = false;
+    private bool hasHorizontalDashed = false;
+    private bool hasVerticalDashed = false;
+    private int currentDashCharges = 2;
 
     private bool isShadowMode = false;
     private bool isSuspended = false;
     private bool canShadow = true;
     private Transform currentPortal;
+
     private Coroutine shadowCoroutine;
+    private Coroutine dashCoroutine;
 
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
-        col = GetComponent<CapsuleCollider2D>();
+        col = GetComponent<BoxCollider2D>();
 
         defaultGravity = rb.gravityScale;
         normalColliderSize = col.size;
         normalColliderOffset = col.offset;
+        startPosition = transform.position;
     }
 
     void Update()
     {
+        if (isDead) return;
+
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
 
-        if (isGrounded && !isDashing)
+        if (isGrounded && !isDashing && canDash)
         {
-            airDashesUsed = 0;
-            hasHorizontalDashedInAir = false;
+            ResetDashes();
         }
 
         if (isShadowMode && !isSuspended)
@@ -89,6 +105,9 @@ public class PlayerMovement : MonoBehaviour
             {
                 isSuspended = true;
                 currentPortal = portalCol.transform;
+
+                ResetDashes();
+
                 if (isCrouching) SetCrouchState(false);
             }
         }
@@ -117,6 +136,8 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (isDead) return;
+
         if (isSuspended && currentPortal != null)
         {
             rb.gravityScale = 0f;
@@ -125,7 +146,25 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        if (!isDashing) rb.gravityScale = defaultGravity;
+        if (!isDashing)
+        {
+            if (rb.linearVelocity.y < -0.1f)
+            {
+                rb.gravityScale = defaultGravity * fallMultiplier;
+            }
+            else if (rb.linearVelocity.y > 0.1f)
+            {
+                rb.gravityScale = defaultGravity * upwardMultiplier;
+            }
+            else
+            {
+                rb.gravityScale = defaultGravity;
+            }
+        }
+        else
+        {
+            rb.gravityScale = 0f;
+        }
 
         if (isDashing) return;
 
@@ -140,13 +179,99 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    private void ResetDashes()
+    {
+        if (hasHorizontalDashed || hasVerticalDashed)
+        {
+            hasHorizontalDashed = false;
+            hasVerticalDashed = false;
+            UpdateDashUI();
+        }
+    }
+
+    private void UpdateDashUI()
+    {
+        if (dashHudAnimator == null) return;
+
+        int newCharges = 2;
+        if (hasHorizontalDashed) newCharges = 0;
+        else if (hasVerticalDashed) newCharges = 1;
+
+        if (newCharges == currentDashCharges) return;
+
+        if (currentDashCharges == 2 && newCharges == 1) dashHudAnimator.Play("dash_use_half_1");
+        else if (currentDashCharges == 1 && newCharges == 0) dashHudAnimator.Play("dash_use_half_2");
+        else if (currentDashCharges == 2 && newCharges == 0) dashHudAnimator.Play("dash_use_all");
+        else if (currentDashCharges == 1 && newCharges == 2) dashHudAnimator.Play("dash_recharge_half");
+        else if (currentDashCharges == 0 && newCharges == 2) dashHudAnimator.Play("dash_recharge_all");
+
+        currentDashCharges = newCharges;
+    }
+
+    private void OnTriggerEnter2D(Collider2D collision)
+    {
+        if (collision.CompareTag("Hazard") && !isDead)
+        {
+            StartCoroutine(DeathRoutine());
+        }
+    }
+
+    private IEnumerator DeathRoutine()
+    {
+        isDead = true;
+
+        if (dashCoroutine != null) StopCoroutine(dashCoroutine);
+        if (shadowCoroutine != null) StopCoroutine(shadowCoroutine);
+
+        rb.linearVelocity = Vector2.zero;
+        rb.gravityScale = 0f;
+        moveInput = Vector2.zero;
+
+        isDashing = false;
+        isChargingJump = false;
+        isShadowMode = false;
+        isSuspended = false;
+        canDash = true;
+        canShadow = true;
+
+        if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", false);
+
+        if (isCrouching) SetCrouchState(false);
+        if (spriteRenderer != null) spriteRenderer.flipY = false;
+
+        if (animator != null)
+        {
+            animator.SetTrigger("Die");
+        }
+
+        yield return new WaitForSeconds(deathDelay);
+
+        transform.position = startPosition;
+        rb.gravityScale = defaultGravity;
+
+        hasHorizontalDashed = false;
+        hasVerticalDashed = false;
+        UpdateDashUI();
+
+        if (animator != null)
+        {
+            animator.ResetTrigger("Die");
+            animator.Play("idle_Clip");
+        }
+
+        isDead = false;
+    }
+
     void OnMove(InputValue value)
     {
+        if (isDead) return;
         moveInput = value.Get<Vector2>();
     }
 
     void OnShadow(InputValue value)
     {
+        if (isDead) return;
+
         if (value.isPressed)
         {
             if (isShadowMode)
@@ -170,6 +295,8 @@ public class PlayerMovement : MonoBehaviour
         canShadow = false;
         isShadowMode = true;
 
+        if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", true);
+
         yield return new WaitForSeconds(shadowDuration);
 
         ExitShadowMode();
@@ -184,6 +311,8 @@ public class PlayerMovement : MonoBehaviour
         currentPortal = null;
 
         if (animator != null) animator.SetBool("IsShadow", false);
+        if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", false);
+
         rb.gravityScale = defaultGravity;
 
         StartCoroutine(ShadowCooldownRoutine());
@@ -198,6 +327,8 @@ public class PlayerMovement : MonoBehaviour
 
     void OnJump(InputValue value)
     {
+        if (isDead) return;
+
         if (value.isPressed)
         {
             if ((isGrounded || isSuspended) && !isDashing)
@@ -225,36 +356,39 @@ public class PlayerMovement : MonoBehaviour
 
     void OnDash(InputValue value)
     {
+        if (isDead) return;
+
         if (value.isPressed)
         {
             Vector2 dashDir = moveInput.normalized;
             if (dashDir == Vector2.zero) dashDir = new Vector2(spriteRenderer.flipX ? -1 : 1, 0);
 
             bool isHorizontalDash = Mathf.Abs(dashDir.x) > 0.1f;
+            bool isVerticalDash = Mathf.Abs(dashDir.y) > 0.1f;
+
+            if (!canDash || isDashing) return;
 
             if (isSuspended)
             {
                 ExitShadowMode();
-                StartCoroutine(DashRoutine(dashDir, isHorizontalDash));
-                return;
             }
-
-            if (canDash && !isDashing)
+            else
             {
-                if (!isGrounded)
-                {
-                    if (airDashesUsed >= 2) return;
-                    if (isHorizontalDash && hasHorizontalDashedInAir) return;
-                }
+                if (isHorizontalDash && hasHorizontalDashed) return;
+                if (isVerticalDash && hasVerticalDashed) return;
 
                 if (isCrouching && !TryUncrouch()) return;
-                StartCoroutine(DashRoutine(dashDir, isHorizontalDash));
             }
+
+            if (dashCoroutine != null) StopCoroutine(dashCoroutine);
+            dashCoroutine = StartCoroutine(DashRoutine(dashDir, isHorizontalDash, isVerticalDash));
         }
     }
 
     void OnCrouch(InputValue value)
     {
+        if (isDead) return;
+
         if (value.isPressed && isGrounded && !isDashing && !isChargingJump && !isSuspended)
         {
             if (isCrouching) TryUncrouch();
@@ -278,18 +412,33 @@ public class PlayerMovement : MonoBehaviour
         col.offset = state ? crouchColliderOffset : normalColliderOffset;
     }
 
-    private IEnumerator DashRoutine(Vector2 dashDirection, bool isHorizontal)
+    private IEnumerator DashRoutine(Vector2 dashDirection, bool isHorizontal, bool isVertical)
     {
         canDash = false;
         isDashing = true;
 
-        if (!isGrounded)
-        {
-            airDashesUsed++;
-            if (isHorizontal) hasHorizontalDashedInAir = true;
-        }
+        if (isHorizontal) hasHorizontalDashed = true;
+        if (isVertical) hasVerticalDashed = true;
 
-        if (animator != null) animator.SetBool("IsDashing", true);
+        UpdateDashUI();
+
+        if (spriteRenderer != null) spriteRenderer.flipY = false;
+
+        if (animator != null)
+        {
+            animator.SetBool("IsDashing", true);
+
+            int directionCode = 0;
+            if (Mathf.Abs(dashDirection.y) > 0.1f)
+            {
+                directionCode = 1;
+                if (spriteRenderer != null)
+                {
+                    spriteRenderer.flipY = dashDirection.y < -0.1f;
+                }
+            }
+            animator.SetInteger("DashDirection", directionCode);
+        }
 
         dashDirection.y *= verticalDashMultiplier;
 
@@ -301,6 +450,7 @@ public class PlayerMovement : MonoBehaviour
         rb.gravityScale = defaultGravity;
         isDashing = false;
         if (animator != null) animator.SetBool("IsDashing", false);
+        if (spriteRenderer != null) spriteRenderer.flipY = false;
 
         yield return new WaitForSeconds(dashCooldown);
         canDash = true;
