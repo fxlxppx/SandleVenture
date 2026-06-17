@@ -54,14 +54,15 @@ public class PlayerMovement : MonoBehaviour
     private float defaultGravity;
     private Vector2 normalColliderSize;
     private Vector2 normalColliderOffset;
-    private Vector2 moveInput;
+    public Vector2 moveInput;
     private Vector2 startPosition;
 
     private bool isGrounded;
     private bool isChargingJump;
     private bool isDashing;
     private bool canDash = true;
-    private bool isCrouching = false;
+    public bool isCrouching = false; // Público para a câmera ler
+    private bool isCrouchButtonHeld = false; // Nova variável para o botão segurado
     private bool isDead = false;
 
     private bool hasHorizontalDashed = false;
@@ -92,6 +93,13 @@ public class PlayerMovement : MonoBehaviour
         if (isDead) return;
 
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
+
+        // Se o botão não está segurado, mas o player continua agachado (provavelmente por causa de um teto), 
+        // tenta levantar a cada frame até conseguir.
+        if (!isCrouchButtonHeld && isCrouching)
+        {
+            TryUncrouch();
+        }
 
         if (isGrounded && !isDashing && canDash)
         {
@@ -216,6 +224,11 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    public void AtualizarCheckpoint(Vector2 novaPosicao)
+    {
+        startPosition = novaPosicao;
+    }
+
     private IEnumerator DeathRoutine()
     {
         isDead = true;
@@ -233,6 +246,7 @@ public class PlayerMovement : MonoBehaviour
         isSuspended = false;
         canDash = true;
         canShadow = true;
+        isCrouchButtonHeld = false; // Solta o botão virtualmente ao morrer
 
         if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", false);
 
@@ -389,10 +403,24 @@ public class PlayerMovement : MonoBehaviour
     {
         if (isDead) return;
 
-        if (value.isPressed && isGrounded && !isDashing && !isChargingJump && !isSuspended)
+        // Atualiza a variável dependendo se o botão 'C' está apertado ou solto
+        isCrouchButtonHeld = value.isPressed;
+
+        if (isCrouchButtonHeld)
         {
-            if (isCrouching) TryUncrouch();
-            else SetCrouchState(true);
+            // Tenta agachar apenas se estiver no chão e não estiver fazendo outra ação
+            if (isGrounded && !isDashing && !isChargingJump && !isSuspended)
+            {
+                SetCrouchState(true);
+            }
+        }
+        else
+        {
+            // Se o botão foi solto, tenta levantar imediatamente
+            if (isCrouching)
+            {
+                TryUncrouch();
+            }
         }
     }
 
