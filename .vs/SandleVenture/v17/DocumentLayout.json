@@ -3,20 +3,28 @@
   "WorkspaceRootPath": "E:\\Unity Stuff\\Projects\\SandleVenture\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|e:\\unity stuff\\projects\\sandleventure\\assets\\scripts\\cinemachinelookdown.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\cinemachinelookdown.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|e:\\unity stuff\\projects\\sandleventure\\assets\\scripts\\playermovement.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|E:\\Unity Stuff\\Projects\\SandleVenture\\assets\\scripts\\playermovement.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\playermovement.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|E:\\Unity Stuff\\Projects\\SandleVenture\\assets\\scripts\\checkpoint.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\checkpoint.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
       "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|E:\\Unity Stuff\\Projects\\SandleVenture\\assets\\scripts\\pausemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\pausemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|e:\\unity stuff\\projects\\sandleventure\\assets\\scripts\\finalmenumanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\finalmenumanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|E:\\Unity Stuff\\Projects\\SandleVenture\\assets\\scripts\\macaronfimdejogo.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\macaronfimdejogo.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|E:\\Unity Stuff\\Projects\\SandleVenture\\assets\\scripts\\cinemachinelookdown.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\cinemachinelookdown.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|E:\\Unity Stuff\\Projects\\SandleVenture\\assets\\scripts\\checkpoint.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\checkpoint.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
       "AbsoluteMoniker": "D:0:0:{96717F0A-1391-8762-3B70-A387D3FF048B}|Assembly-CSharp.csproj|E:\\Unity Stuff\\Projects\\SandleVenture\\assets\\scripts\\mainmenumanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
@@ -30,11 +38,36 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 0,
+          "SelectedChildIndex": 6,
           "Children": [
             {
               "$type": "Document",
-              "DocumentIndex": 0,
+              "DocumentIndex": 3,
+              "Title": "MacaronFimDeJogo.cs",
+              "DocumentMoniker": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\MacaronFimDeJogo.cs",
+              "RelativeDocumentMoniker": "Assets\\Scripts\\MacaronFimDeJogo.cs",
+              "ToolTip": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\MacaronFimDeJogo.cs",
+              "RelativeToolTip": "Assets\\Scripts\\MacaronFimDeJogo.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABEAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-06-17T14:54:11.325Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "FinalMenuManager.cs",
+              "DocumentMoniker": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\FinalMenuManager.cs",
+              "RelativeDocumentMoniker": "Assets\\Scripts\\FinalMenuManager.cs",
+              "ToolTip": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\FinalMenuManager.cs",
+              "RelativeToolTip": "Assets\\Scripts\\FinalMenuManager.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABUAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-06-17T14:54:04.823Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
               "Title": "CinemachineLookDown.cs",
               "DocumentMoniker": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\CinemachineLookDown.cs",
               "RelativeDocumentMoniker": "Assets\\Scripts\\CinemachineLookDown.cs",
@@ -42,12 +75,11 @@
               "RelativeToolTip": "Assets\\Scripts\\CinemachineLookDown.cs",
               "ViewState": "AgIAABwAAAAAAAAAAAAgwDMAAAA7AAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-06-17T02:37:04.28Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-06-17T02:37:04.28Z"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 2,
+              "DocumentIndex": 5,
               "Title": "Checkpoint.cs",
               "DocumentMoniker": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\Checkpoint.cs",
               "RelativeDocumentMoniker": "Assets\\Scripts\\Checkpoint.cs",
@@ -59,7 +91,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 4,
+              "DocumentIndex": 6,
               "Title": "MainMenuManager.cs",
               "DocumentMoniker": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\MainMenuManager.cs",
               "RelativeDocumentMoniker": "Assets\\Scripts\\MainMenuManager.cs",
@@ -71,7 +103,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 3,
+              "DocumentIndex": 1,
               "Title": "PauseManager.cs",
               "DocumentMoniker": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\PauseManager.cs",
               "RelativeDocumentMoniker": "Assets\\Scripts\\PauseManager.cs",
@@ -79,17 +111,18 @@
               "RelativeToolTip": "Assets\\Scripts\\PauseManager.cs",
               "ViewState": "AgIAAAAAAAAAAAAAAAAAAFoAAAABAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-06-16T18:29:16.909Z"
+              "WhenOpened": "2026-06-16T18:29:16.909Z",
+              "EditorCaption": ""
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 0,
               "Title": "PlayerMovement.cs",
               "DocumentMoniker": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\PlayerMovement.cs",
               "RelativeDocumentMoniker": "Assets\\Scripts\\PlayerMovement.cs",
               "ToolTip": "E:\\Unity Stuff\\Projects\\SandleVenture\\Assets\\Scripts\\PlayerMovement.cs",
               "RelativeToolTip": "Assets\\Scripts\\PlayerMovement.cs",
-              "ViewState": "AgIAACQAAAAAAAAAAAAIwDgAAAAKAAAAAAAAAA==",
+              "ViewState": "AgIAAK0BAAAAAAAAAAAowBwCAAABAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-04-08T14:02:22.048Z",
               "EditorCaption": ""

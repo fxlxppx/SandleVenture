@@ -1,11 +1,17 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using System.Collections;
+using UnityEngine.Rendering.Universal; // Biblioteca obrigatória para controlar Luzes 2D via código!
 
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(BoxCollider2D))]
 public class PlayerMovement : MonoBehaviour
 {
+    [Header("Iluminação Dinâmica")]
+    public Light2D luzDoPlayer; // Arraste a Point Light do Player aqui!
+    public Color corLuzNormal = new Color(1f, 0.6f, 0.8f); // Rosa suave
+    public Color corLuzSombra = new Color(0.6f, 0f, 1f);   // Roxo forte
+
     [Header("Configurações de Movimento")]
     public float moveSpeed = 8f;
 
@@ -48,6 +54,9 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private Animator shadowHudAnimator;
     [SerializeField] private Animator dashHudAnimator;
 
+    [Header("Tutorial")]
+    public GameObject tutorialPromptE;
+
     private Rigidbody2D rb;
     private BoxCollider2D col;
 
@@ -61,8 +70,8 @@ public class PlayerMovement : MonoBehaviour
     private bool isChargingJump;
     private bool isDashing;
     private bool canDash = true;
-    public bool isCrouching = false; // Público para a câmera ler
-    private bool isCrouchButtonHeld = false; // Nova variável para o botão segurado
+    public bool isCrouching = false;
+    private bool isCrouchButtonHeld = false;
     private bool isDead = false;
 
     private bool hasHorizontalDashed = false;
@@ -73,6 +82,7 @@ public class PlayerMovement : MonoBehaviour
     private bool isSuspended = false;
     private bool canShadow = true;
     private Transform currentPortal;
+    private bool hasUsedShadowTutorial = false;
 
     private Coroutine shadowCoroutine;
     private Coroutine dashCoroutine;
@@ -86,6 +96,11 @@ public class PlayerMovement : MonoBehaviour
         normalColliderSize = col.size;
         normalColliderOffset = col.offset;
         startPosition = transform.position;
+
+        if (tutorialPromptE != null) tutorialPromptE.SetActive(false);
+
+        // Garante que a luz comece na cor normal ao iniciar a fase
+        if (luzDoPlayer != null) luzDoPlayer.color = corLuzNormal;
     }
 
     void Update()
@@ -94,8 +109,6 @@ public class PlayerMovement : MonoBehaviour
 
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
 
-        // Se o botão não está segurado, mas o player continua agachado (provavelmente por causa de um teto), 
-        // tenta levantar a cada frame até conseguir.
         if (!isCrouchButtonHeld && isCrouching)
         {
             TryUncrouch();
@@ -104,6 +117,12 @@ public class PlayerMovement : MonoBehaviour
         if (isGrounded && !isDashing && canDash)
         {
             ResetDashes();
+        }
+
+        if (!hasUsedShadowTutorial && tutorialPromptE != null)
+        {
+            Collider2D portalPerto = Physics2D.OverlapCircle(transform.position, portalDetectRadius, portalLayer);
+            tutorialPromptE.SetActive(portalPerto != null);
         }
 
         if (isShadowMode && !isSuspended)
@@ -149,8 +168,8 @@ public class PlayerMovement : MonoBehaviour
         if (isSuspended && currentPortal != null)
         {
             rb.gravityScale = 0f;
-            rb.linearVelocity = Vector2.zero;
             transform.position = Vector2.MoveTowards(transform.position, currentPortal.position, portalPullSpeed * Time.fixedDeltaTime);
+            rb.linearVelocity = Vector2.zero;
             return;
         }
 
@@ -246,15 +265,22 @@ public class PlayerMovement : MonoBehaviour
         isSuspended = false;
         canDash = true;
         canShadow = true;
-        isCrouchButtonHeld = false; // Solta o botão virtualmente ao morrer
+        isCrouchButtonHeld = false;
 
         if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", false);
 
         if (isCrouching) SetCrouchState(false);
         if (spriteRenderer != null) spriteRenderer.flipY = false;
 
+        // Se morrer no modo sombra, volta a luz pro normal imediatamente
+        if (luzDoPlayer != null) luzDoPlayer.color = corLuzNormal;
+
         if (animator != null)
         {
+            animator.SetBool("IsDashing", false);
+            animator.SetBool("IsCharging", false);
+            animator.SetBool("IsShadow", false);
+            animator.SetBool("IsCrouching", false);
             animator.SetTrigger("Die");
         }
 
@@ -299,6 +325,16 @@ public class PlayerMovement : MonoBehaviour
                     if (!TryUncrouch()) return;
                 }
 
+                if (!hasUsedShadowTutorial && tutorialPromptE != null)
+                {
+                    Collider2D portalCol = Physics2D.OverlapCircle(transform.position, portalDetectRadius, portalLayer);
+                    if (portalCol != null)
+                    {
+                        hasUsedShadowTutorial = true;
+                        tutorialPromptE.SetActive(false);
+                    }
+                }
+
                 shadowCoroutine = StartCoroutine(ShadowRoutine());
             }
         }
@@ -308,6 +344,9 @@ public class PlayerMovement : MonoBehaviour
     {
         canShadow = false;
         isShadowMode = true;
+
+        // Muda a cor da luz do player para roxo ao entrar na sombra
+        if (luzDoPlayer != null) luzDoPlayer.color = corLuzSombra;
 
         if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", true);
 
@@ -323,6 +362,9 @@ public class PlayerMovement : MonoBehaviour
         isShadowMode = false;
         isSuspended = false;
         currentPortal = null;
+
+        // Devolve a luz para o rosa normal ao sair da sombra
+        if (luzDoPlayer != null) luzDoPlayer.color = corLuzNormal;
 
         if (animator != null) animator.SetBool("IsShadow", false);
         if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", false);
@@ -403,12 +445,10 @@ public class PlayerMovement : MonoBehaviour
     {
         if (isDead) return;
 
-        // Atualiza a variável dependendo se o botão 'C' está apertado ou solto
         isCrouchButtonHeld = value.isPressed;
 
         if (isCrouchButtonHeld)
         {
-            // Tenta agachar apenas se estiver no chão e não estiver fazendo outra ação
             if (isGrounded && !isDashing && !isChargingJump && !isSuspended)
             {
                 SetCrouchState(true);
@@ -416,7 +456,6 @@ public class PlayerMovement : MonoBehaviour
         }
         else
         {
-            // Se o botão foi solto, tenta levantar imediatamente
             if (isCrouching)
             {
                 TryUncrouch();

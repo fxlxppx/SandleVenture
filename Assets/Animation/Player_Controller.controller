@@ -67,6 +67,9 @@ AnimatorStateTransition:
   - m_ConditionMode: 3
     m_ConditionEvent: DashDirection
     m_EventTreshold: 0
+  - m_ConditionMode: 2
+    m_ConditionEvent: IsShadow
+    m_EventTreshold: 0
   m_DstStateMachine: {fileID: 0}
   m_DstState: {fileID: -5646862353323363725}
   m_Solo: 0
@@ -253,7 +256,7 @@ AnimatorStateMachine:
     m_Position: {x: 660, y: -60, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 5994656304974772730}
-    m_Position: {x: -100, y: -240, z: 0}
+    m_Position: {x: -150, y: -130, z: 0}
   m_ChildStateMachines: []
   m_AnyStateTransitions:
   - {fileID: 3453410364846975013}
@@ -282,6 +285,9 @@ AnimatorStateTransition:
     m_EventTreshold: 0
   - m_ConditionMode: 2
     m_ConditionEvent: IsCharging
+    m_EventTreshold: 0
+  - m_ConditionMode: 2
+    m_ConditionEvent: IsShadow
     m_EventTreshold: 0
   m_DstStateMachine: {fileID: 0}
   m_DstState: {fileID: 2895329872241536001}
@@ -645,6 +651,9 @@ AnimatorStateTransition:
   - m_ConditionMode: 6
     m_ConditionEvent: DashDirection
     m_EventTreshold: 0
+  - m_ConditionMode: 2
+    m_ConditionEvent: IsShadow
+    m_EventTreshold: 0
   m_DstStateMachine: {fileID: 0}
   m_DstState: {fileID: -4953343997221065003}
   m_Solo: 0
@@ -751,6 +760,9 @@ AnimatorStateTransition:
     m_EventTreshold: 0
   - m_ConditionMode: 1
     m_ConditionEvent: IsCharging
+    m_EventTreshold: 0
+  - m_ConditionMode: 2
+    m_ConditionEvent: IsShadow
     m_EventTreshold: 0
   m_DstStateMachine: {fileID: 0}
   m_DstState: {fileID: 544687875325819458}
