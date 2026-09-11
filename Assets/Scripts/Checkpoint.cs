@@ -2,21 +2,28 @@ using UnityEngine;
 
 public class Checkpoint : MonoBehaviour
 {
-    private bool jaColetado = false;
+    [Header("Áudio")]
+    public AudioClip somPickup;
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.CompareTag("Player") && !jaColetado)
+        if (collision.CompareTag("Player"))
         {
-            jaColetado = true;
-
             PlayerMovement player = collision.GetComponent<PlayerMovement>();
+
             if (player != null)
             {
                 player.AtualizarCheckpoint(transform.position);
-            }
 
-            gameObject.SetActive(false);
+                // Toca o som solto no mundo respeitando a barrinha de volume
+                if (somPickup != null)
+                {
+                    float volumeAtual = AudioManager.Instance != null ? AudioManager.Instance.GetVolume() : 1f;
+                    AudioSource.PlayClipAtPoint(somPickup, transform.position, volumeAtual);
+                }
+
+                Destroy(gameObject);
+            }
         }
     }
 }

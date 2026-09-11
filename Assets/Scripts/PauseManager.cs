@@ -1,30 +1,37 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement; // Adicionado para trocar de cena
 
 public class PauseManager : MonoBehaviour
 {
-    [Header("Painéis do Menu")]
-    public GameObject telaPause;
+    [Header("Painéis do Pause")]
+    public GameObject telaPausePrincipal;
     public GameObject telaConfig;
     public GameObject telaSair;
+    public GameObject telaComoJogar;
 
     private bool isPaused = false;
 
     void Start()
     {
-        telaPause.SetActive(false);
-        telaConfig.SetActive(false);
-        telaSair.SetActive(false);
+        // Garante que tudo comece desligado
+        if (telaPausePrincipal != null) telaPausePrincipal.SetActive(false);
+        if (telaConfig != null) telaConfig.SetActive(false);
+        if (telaSair != null) telaSair.SetActive(false);
+        if (telaComoJogar != null) telaComoJogar.SetActive(false);
     }
 
     void Update()
     {
-        if (Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             if (isPaused)
             {
-                RetomarJogo();
+                // Se apertar ESC dentro de um submenu, volta para o Pause Principal
+                if (telaComoJogar != null && telaComoJogar.activeSelf) FecharComoJogar();
+                else if (telaConfig != null && telaConfig.activeSelf) FecharConfig();
+                else if (telaSair != null && telaSair.activeSelf) FecharTelaSair();
+                else ContinuarJogo(); // Se estiver no Pause Principal, volta pro jogo
             }
             else
             {
@@ -33,54 +40,78 @@ public class PauseManager : MonoBehaviour
         }
     }
 
+    // --- CONTROLE BASE ---
     public void PausarJogo()
     {
         isPaused = true;
         Time.timeScale = 0f;
-
-        telaPause.SetActive(true);
-        telaConfig.SetActive(false);
-        telaSair.SetActive(false);
+        if (telaPausePrincipal != null) telaPausePrincipal.SetActive(true);
     }
 
-    public void RetomarJogo()
+    public void ContinuarJogo()
     {
         isPaused = false;
         Time.timeScale = 1f;
-
-        telaPause.SetActive(false);
-        telaConfig.SetActive(false);
-        telaSair.SetActive(false);
+        if (telaPausePrincipal != null) telaPausePrincipal.SetActive(false);
+        if (telaConfig != null) telaConfig.SetActive(false);
+        if (telaSair != null) telaSair.SetActive(false);
+        if (telaComoJogar != null) telaComoJogar.SetActive(false);
     }
 
+    // --- COMO JOGAR ---
+    public void AbrirComoJogar()
+    {
+        if (telaPausePrincipal != null) telaPausePrincipal.SetActive(false);
+        if (telaComoJogar != null) telaComoJogar.SetActive(true);
+    }
+
+    public void FecharComoJogar()
+    {
+        if (telaComoJogar != null) telaComoJogar.SetActive(false);
+        if (telaPausePrincipal != null) telaPausePrincipal.SetActive(true);
+    }
+
+    // --- CONFIGURAÇÕES ---
     public void AbrirConfig()
     {
-        telaPause.SetActive(false);
-        telaConfig.SetActive(true);
+        if (telaPausePrincipal != null) telaPausePrincipal.SetActive(false);
+        if (telaConfig != null) telaConfig.SetActive(true);
     }
 
-    public void AbrirSair()
+    public void FecharConfig()
     {
-        telaPause.SetActive(false);
-        telaSair.SetActive(true);
+        if (telaConfig != null) telaConfig.SetActive(false);
+        if (telaPausePrincipal != null) telaPausePrincipal.SetActive(true);
     }
 
-    public void VoltarParaPause()
+    // --- TELA DE CONFIRMAÇÃO DE SAÍDA ---
+    public void AbrirTelaSair()
     {
-        telaConfig.SetActive(false);
-        telaSair.SetActive(false);
-        telaPause.SetActive(true);
+        if (telaPausePrincipal != null) telaPausePrincipal.SetActive(false);
+        if (telaSair != null) telaSair.SetActive(true);
     }
 
-    public void IrParaMenuPrincipal()
+    public void FecharTelaSair()
     {
-        Time.timeScale = 1f; // Descongela o jogo ANTES de sair da cena
-        SceneManager.LoadScene("menu"); // Carrega a cena do menu
+        if (telaSair != null) telaSair.SetActive(false);
+        if (telaPausePrincipal != null) telaPausePrincipal.SetActive(true);
     }
 
-    public void FecharJogo()
+    public void VoltarAoMenuPrincipal()
     {
-        Debug.Log("Fechando o jogo...");
+        Time.timeScale = 1f;
+        SceneManager.LoadScene("menu");
+    }
+
+    public void TocarSomDeClickBotao()
+    {
+        if (AudioManager.Instance != null) AudioManager.Instance.TocarClick();
+    }
+
+    // --- FECHAR O JOGO ---
+    public void SairDoJogo()
+    {
+        Debug.Log("Fechando o jogo a partir do Pause...");
 
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;

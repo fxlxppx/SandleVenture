@@ -1,16 +1,21 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using System.Collections;
-using UnityEngine.Rendering.Universal; // Biblioteca obrigatória para controlar Luzes 2D via código!
+using UnityEngine.Rendering.Universal;
 
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(BoxCollider2D))]
 public class PlayerMovement : MonoBehaviour
 {
+    [Header("Áudio")]
+    public AudioSource sourcePassos;
+    public AudioSource sourceEfeitos;
+    public AudioClip somDash;
+
     [Header("Iluminação Dinâmica")]
-    public Light2D luzDoPlayer; // Arraste a Point Light do Player aqui!
-    public Color corLuzNormal = new Color(1f, 0.6f, 0.8f); // Rosa suave
-    public Color corLuzSombra = new Color(0.6f, 0f, 1f);   // Roxo forte
+    public Light2D luzDoPlayer;
+    public Color corLuzNormal = new Color(1f, 0.6f, 0.8f);
+    public Color corLuzSombra = new Color(0.6f, 0f, 1f);
 
     [Header("Configurações de Movimento")]
     public float moveSpeed = 8f;
@@ -22,7 +27,8 @@ public class PlayerMovement : MonoBehaviour
 
     [Header("Configurações do Modo Sombra")]
     public float shadowDuration = 3f;
-    public float shadowCooldown = 1.5f;
+    public float shadowInDuration = 0.5f;  // Tempo exato da animação de entrar na sombra
+    public float shadowOutDuration = 1.5f; // Tempo exato da animação de sair (Tempo de Recarga da HUD)
     public float portalPullSpeed = 15f;
     public float portalDetectRadius = 2f;
     public LayerMask portalLayer;
@@ -99,25 +105,22 @@ public class PlayerMovement : MonoBehaviour
 
         if (tutorialPromptE != null) tutorialPromptE.SetActive(false);
 
-        // Garante que a luz comece na cor normal ao iniciar a fase
         if (luzDoPlayer != null) luzDoPlayer.color = corLuzNormal;
     }
 
     void Update()
     {
-        if (isDead) return;
+        if (isDead)
+        {
+            if (sourcePassos != null && sourcePassos.isPlaying) sourcePassos.Pause();
+            return;
+        }
 
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
 
-        if (!isCrouchButtonHeld && isCrouching)
-        {
-            TryUncrouch();
-        }
+        if (!isCrouchButtonHeld && isCrouching) TryUncrouch();
 
-        if (isGrounded && !isDashing && canDash)
-        {
-            ResetDashes();
-        }
+        if (isGrounded && !isDashing && canDash) ResetDashes();
 
         if (!hasUsedShadowTutorial && tutorialPromptE != null)
         {
@@ -125,6 +128,7 @@ public class PlayerMovement : MonoBehaviour
             tutorialPromptE.SetActive(portalPerto != null);
         }
 
+        // Lógica de puxar para o portal (Apenas se já estiver transformado e não no meio da animação)
         if (isShadowMode && !isSuspended)
         {
             Collider2D portalCol = Physics2D.OverlapCircle(transform.position, portalDetectRadius, portalLayer);
@@ -132,23 +136,18 @@ public class PlayerMovement : MonoBehaviour
             {
                 isSuspended = true;
                 currentPortal = portalCol.transform;
-
                 ResetDashes();
-
                 if (isCrouching) SetCrouchState(false);
             }
         }
 
-        if (!isGrounded && !isSuspended && isChargingJump)
-        {
-            isChargingJump = false;
-        }
+        if (!isGrounded && !isSuspended && isChargingJump) isChargingJump = false;
 
         if (animator != null)
         {
             animator.SetBool("IsGrounded", isGrounded);
             animator.SetBool("IsCrouching", isCrouching);
-            animator.SetBool("IsShadow", isShadowMode);
+            animator.SetBool("IsShadow", isShadowMode); // Mantemos o IsShadow aqui!
             animator.SetBool("IsCharging", isChargingJump);
             animator.SetFloat("Speed", Mathf.Abs(moveInput.x));
             animator.SetFloat("YVelocity", rb.linearVelocity.y);
@@ -159,46 +158,52 @@ public class PlayerMovement : MonoBehaviour
             if (moveInput.x > 0) spriteRenderer.flipX = false;
             else if (moveInput.x < 0) spriteRenderer.flipX = true;
         }
+
+        if (sourcePassos != null)
+        {
+            if (isGrounded && !isDashing && !isCrouching && !isSuspended && Mathf.Abs(moveInput.x) > 0.1f)
+            {
+                if (!sourcePassos.isPlaying) sourcePassos.Play();
+            }
+            else
+            {
+                if (sourcePassos.isPlaying) sourcePassos.Pause();
+            }
+        }
     }
 
     void FixedUpdate()
     {
         if (isDead) return;
 
-        if (isSuspended && currentPortal != null)
+        // Se estiver suspenso (seja pela animação de transformação ou pelo portal)
+        if (isSuspended)
         {
-            rb.gravityScale = 0f;
-            transform.position = Vector2.MoveTowards(transform.position, currentPortal.position, portalPullSpeed * Time.fixedDeltaTime);
-            rb.linearVelocity = Vector2.zero;
+            if (currentPortal != null)
+            {
+                rb.gravityScale = 0f;
+                transform.position = Vector2.MoveTowards(transform.position, currentPortal.position, portalPullSpeed * Time.fixedDeltaTime);
+                rb.linearVelocity = Vector2.zero;
+            }
+            else
+            {
+                // Cai normalmente, mas não anda pros lados durante a transformação
+                rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
+            }
             return;
         }
 
         if (!isDashing)
         {
-            if (rb.linearVelocity.y < -0.1f)
-            {
-                rb.gravityScale = defaultGravity * fallMultiplier;
-            }
-            else if (rb.linearVelocity.y > 0.1f)
-            {
-                rb.gravityScale = defaultGravity * upwardMultiplier;
-            }
-            else
-            {
-                rb.gravityScale = defaultGravity;
-            }
+            if (rb.linearVelocity.y < -0.1f) rb.gravityScale = defaultGravity * fallMultiplier;
+            else if (rb.linearVelocity.y > 0.1f) rb.gravityScale = defaultGravity * upwardMultiplier;
+            else rb.gravityScale = defaultGravity;
         }
-        else
-        {
-            rb.gravityScale = 0f;
-        }
+        else rb.gravityScale = 0f;
 
         if (isDashing) return;
 
-        if (isChargingJump && isGrounded)
-        {
-            rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
-        }
+        if (isChargingJump && isGrounded) rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
         else
         {
             float currentSpeed = isCrouching ? crouchSpeed : moveSpeed;
@@ -219,7 +224,6 @@ public class PlayerMovement : MonoBehaviour
     private void UpdateDashUI()
     {
         if (dashHudAnimator == null) return;
-
         int newCharges = 2;
         if (hasHorizontalDashed) newCharges = 0;
         else if (hasVerticalDashed) newCharges = 1;
@@ -237,10 +241,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.CompareTag("Hazard") && !isDead)
-        {
-            StartCoroutine(DeathRoutine());
-        }
+        if (collision.CompareTag("Hazard") && !isDead) StartCoroutine(DeathRoutine());
     }
 
     public void AtualizarCheckpoint(Vector2 novaPosicao)
@@ -251,7 +252,6 @@ public class PlayerMovement : MonoBehaviour
     private IEnumerator DeathRoutine()
     {
         isDead = true;
-
         if (dashCoroutine != null) StopCoroutine(dashCoroutine);
         if (shadowCoroutine != null) StopCoroutine(shadowCoroutine);
 
@@ -268,11 +268,8 @@ public class PlayerMovement : MonoBehaviour
         isCrouchButtonHeld = false;
 
         if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", false);
-
         if (isCrouching) SetCrouchState(false);
         if (spriteRenderer != null) spriteRenderer.flipY = false;
-
-        // Se morrer no modo sombra, volta a luz pro normal imediatamente
         if (luzDoPlayer != null) luzDoPlayer.color = corLuzNormal;
 
         if (animator != null)
@@ -298,7 +295,6 @@ public class PlayerMovement : MonoBehaviour
             animator.ResetTrigger("Die");
             animator.Play("idle_Clip");
         }
-
         isDead = false;
     }
 
@@ -311,19 +307,16 @@ public class PlayerMovement : MonoBehaviour
     void OnShadow(InputValue value)
     {
         if (isDead) return;
-
         if (value.isPressed)
         {
-            if (isShadowMode)
+            // O !isSuspended impede que cancele durante a transformação/destransformação
+            if (isShadowMode && !isSuspended)
             {
                 ExitShadowMode();
             }
-            else if (canShadow && !isDashing)
+            else if (canShadow && !isDashing && !isSuspended)
             {
-                if (isCrouching)
-                {
-                    if (!TryUncrouch()) return;
-                }
+                if (isCrouching && !TryUncrouch()) return;
 
                 if (!hasUsedShadowTutorial && tutorialPromptE != null)
                 {
@@ -334,7 +327,6 @@ public class PlayerMovement : MonoBehaviour
                         tutorialPromptE.SetActive(false);
                     }
                 }
-
                 shadowCoroutine = StartCoroutine(ShadowRoutine());
             }
         }
@@ -344,47 +336,59 @@ public class PlayerMovement : MonoBehaviour
     {
         canShadow = false;
         isShadowMode = true;
+        isSuspended = true; // Trava o personagem para a animação
 
-        // Muda a cor da luz do player para roxo ao entrar na sombra
+        // 1. Toca a animação de Entrada
+        if (animator != null) animator.SetTrigger("ShadowIn");
+
+        yield return new WaitForSeconds(shadowInDuration);
+
+        // 2. Transforma e Liga a HUD
+        isSuspended = false;
         if (luzDoPlayer != null) luzDoPlayer.color = corLuzSombra;
-
         if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", true);
 
         yield return new WaitForSeconds(shadowDuration);
 
-        ExitShadowMode();
+        // 3. Fim do tempo
+        if (isShadowMode) ExitShadowMode();
     }
 
     private void ExitShadowMode()
     {
         if (shadowCoroutine != null) StopCoroutine(shadowCoroutine);
-
-        isShadowMode = false;
-        isSuspended = false;
-        currentPortal = null;
-
-        // Devolve a luz para o rosa normal ao sair da sombra
-        if (luzDoPlayer != null) luzDoPlayer.color = corLuzNormal;
-
-        if (animator != null) animator.SetBool("IsShadow", false);
-        if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", false);
-
-        rb.gravityScale = defaultGravity;
-
-        StartCoroutine(ShadowCooldownRoutine());
+        StartCoroutine(ShadowExitRoutine());
     }
 
-    private IEnumerator ShadowCooldownRoutine()
+    private IEnumerator ShadowExitRoutine()
     {
-        canShadow = false;
-        yield return new WaitForSeconds(shadowCooldown);
+        isShadowMode = false;
+        isSuspended = true; // Trava o personagem para a destransformação
+        currentPortal = null;
+
+        // Desliga HUD e luz instantaneamente
+        if (luzDoPlayer != null) luzDoPlayer.color = corLuzNormal;
+        if (shadowHudAnimator != null) shadowHudAnimator.SetBool("IsActive", false);
+
+        // 4. Toca a animação de Saída
+        if (animator != null)
+        {
+            animator.SetBool("IsShadow", false);
+            animator.SetTrigger("ShadowOut");
+        }
+
+        // O tempo de cooldown agora é o exato tempo da fumaça sumindo!
+        yield return new WaitForSeconds(shadowOutDuration);
+
+        // 5. Retorno ao normal
+        isSuspended = false;
+        rb.gravityScale = defaultGravity;
         canShadow = true;
     }
 
     void OnJump(InputValue value)
     {
         if (isDead) return;
-
         if (value.isPressed)
         {
             if ((isGrounded || isSuspended) && !isDashing)
@@ -398,11 +402,7 @@ public class PlayerMovement : MonoBehaviour
         {
             if (isChargingJump)
             {
-                if (isSuspended)
-                {
-                    ExitShadowMode();
-                }
-
+                if (isSuspended) ExitShadowMode();
                 rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
                 isChargingJump = false;
                 if (animator != null) animator.SetBool("IsCharging", false);
@@ -413,7 +413,6 @@ public class PlayerMovement : MonoBehaviour
     void OnDash(InputValue value)
     {
         if (isDead) return;
-
         if (value.isPressed)
         {
             Vector2 dashDir = moveInput.normalized;
@@ -424,15 +423,11 @@ public class PlayerMovement : MonoBehaviour
 
             if (!canDash || isDashing) return;
 
-            if (isSuspended)
-            {
-                ExitShadowMode();
-            }
+            if (isSuspended) ExitShadowMode();
             else
             {
                 if (isHorizontalDash && hasHorizontalDashed) return;
                 if (isVerticalDash && hasVerticalDashed) return;
-
                 if (isCrouching && !TryUncrouch()) return;
             }
 
@@ -444,22 +439,14 @@ public class PlayerMovement : MonoBehaviour
     void OnCrouch(InputValue value)
     {
         if (isDead) return;
-
         isCrouchButtonHeld = value.isPressed;
-
         if (isCrouchButtonHeld)
         {
-            if (isGrounded && !isDashing && !isChargingJump && !isSuspended)
-            {
-                SetCrouchState(true);
-            }
+            if (isGrounded && !isDashing && !isChargingJump && !isSuspended) SetCrouchState(true);
         }
         else
         {
-            if (isCrouching)
-            {
-                TryUncrouch();
-            }
+            if (isCrouching) TryUncrouch();
         }
     }
 
@@ -467,7 +454,6 @@ public class PlayerMovement : MonoBehaviour
     {
         bool isCeilingAbove = Physics2D.OverlapCircle(ceilingCheck.position, ceilingCheckRadius, groundLayer);
         if (isCeilingAbove) return false;
-
         SetCrouchState(false);
         return true;
     }
@@ -483,32 +469,27 @@ public class PlayerMovement : MonoBehaviour
     {
         canDash = false;
         isDashing = true;
-
         if (isHorizontal) hasHorizontalDashed = true;
         if (isVertical) hasVerticalDashed = true;
 
         UpdateDashUI();
 
-        if (spriteRenderer != null) spriteRenderer.flipY = false;
+        if (sourceEfeitos != null && somDash != null) sourceEfeitos.PlayOneShot(somDash);
 
+        if (spriteRenderer != null) spriteRenderer.flipY = false;
         if (animator != null)
         {
             animator.SetBool("IsDashing", true);
-
             int directionCode = 0;
             if (Mathf.Abs(dashDirection.y) > 0.1f)
             {
                 directionCode = 1;
-                if (spriteRenderer != null)
-                {
-                    spriteRenderer.flipY = dashDirection.y < -0.1f;
-                }
+                if (spriteRenderer != null) spriteRenderer.flipY = dashDirection.y < -0.1f;
             }
             animator.SetInteger("DashDirection", directionCode);
         }
 
         dashDirection.y *= verticalDashMultiplier;
-
         rb.gravityScale = 0f;
         rb.linearVelocity = dashDirection * dashSpeed;
 

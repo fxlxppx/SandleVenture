@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 1e03c6021dabb0a47ab2e1d90af277f2
+guid: 5dab972ac90685a4f8c5bb48445ecf4c
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 4771789244991086169
-    second: config_0
+      213: 708418619102654969
+    second: tela_config 1_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,7 +100,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: config_0
+      name: tela_config 1_0
       rect:
         serializedVersion: 2
         x: 0
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 95e19ba490dc83240800000000000000
-      internalID: 4771789244991086169
+      spriteID: 9f1f2ef0bfec4d900800000000000000
+      internalID: 708418619102654969
       vertices: []
       indices: 
       edges: []
@@ -135,7 +135,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      config_0: 4771789244991086169
+      tela_config 1_0: 708418619102654969
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
